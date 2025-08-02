@@ -1,0 +1,191 @@
+///////////////////////// tx ///////////////////////////
+/////////// //////LCD ////////// //////////////
+#include <LiquidCrystal.h>
+const int rs = 3, en = 4, d4 = 5, d5 = 6, d6 = 7, d7 = 8;
+LiquidCrystal lcd(rs, en, d4, d5, d6, d7);
+
+//RX
+#include <SPI.h>
+#include <LoRa.h>
+
+String data = "";
+
+void setup() {
+  Serial.begin(9600);
+  lcd.begin(16, 2);
+
+  ///////////////// checking lora ///////////////////////
+  while (!Serial)
+    ;
+
+  if (!LoRa.begin(433E6)) {
+    Serial.println("Starting LoRa failed!");
+    while (1)
+      ;
+  }
+
+  lcd.clear();
+  lcd.setCursor(0, 0);
+  lcd.print("lora black spot");
+  lcd.setCursor(0, 1);
+  lcd.print("communication-TX");
+  delay(1000);
+}
+
+void loop() {
+  lcd.clear();
+  lcd.setCursor(0, 0);
+  lcd.print("wating for user");
+  lcd.setCursor(0, 1);
+  lcd.print("data ....");
+  delay(500);
+
+  if (Serial.available() > 0) {
+    data = Serial.readStringUntil("\n");
+    // send packet
+    unsigned long start = millis();
+    do {
+      lcd.clear();
+      lcd.setCursor(0, 0);
+      lcd.print("sending data");
+      delay(5000);
+      LoRa.beginPacket();
+      String msg = "/" + String(data) + "/";
+      LoRa.print(msg);
+      Serial.println(msg);
+      LoRa.endPacket();
+    } while (millis() - start < 5000);
+  }
+  data = "";
+}
+
+
+
+
+/////////////////////// rx ///////////////////////////////
+
+
+////////////// GSM /////////////////
+// Define an array of phone numbers
+String phoneNumbers[] = { "9618722282", "9381125509", "9705062805" };  // Add more numbers as needed
+int totalNumbers = 3;                                                  // Get the total number of phone numbers
+
+/////////// //////LCD ////////// //////////////
+#include <LiquidCrystal.h>
+const int rs = 3, en = 4, d4 = 5, d5 = 6, d6 = 7, d7 = 8;
+LiquidCrystal lcd(rs, en, d4, d5, d6, d7);
+
+
+// RX
+#include <SPI.h>
+#include <LoRa.h>
+
+String inString = "";  // string to hold input
+String data = "";
+String valueA = "";
+
+void setup() {
+  Serial.begin(9600);
+  lcd.begin(16, 2);
+
+
+  while (!Serial)
+    ;
+  if (!LoRa.begin(433E6)) {
+    Serial.println("Starting LoRa failed!");
+    while (1)
+      ;
+
+    lcd.clear();
+    lcd.setCursor(0, 0);
+    lcd.print("LoRa failed");
+  }
+  Serial.println("LoRa Receiver Started");
+  lcd.clear();
+  lcd.setCursor(0, 0);
+  lcd.print("lora black spot");
+  lcd.setCursor(0, 1);
+  lcd.print("communication-RX");
+  delay(1000);
+  lcd.clear();
+}
+
+void loop() {
+  lcd.clear();
+  lcd.setCursor(0, 0);
+  lcd.print("waiting for data");
+  delay(100);
+  // try to parse packet
+  int packetSize = LoRa.parsePacket();
+  if (packetSize) {
+    // read packet
+    while (LoRa.available()) {
+
+      int inChar = LoRa.read();
+      inString += (char)inChar;
+      data = inString;
+    }
+    inString = "";
+    LoRa.packetRssi();
+  }
+  // // // print RSSI of packet
+  // Serial.print("' with RSSI ");
+  // Serial.println(LoRa.packetRssi());
+
+  if (data.indexOf('/') != -1 && data.length() > 1) {
+    // Serial.println(data);
+
+    lcd.clear();
+    lcd.setCursor(0, 0);
+    lcd.print("data received");
+    delay(1000);
+
+    // Find the indices of the slashes
+    int indexA = data.indexOf("/") + 1;
+    int indexB = data.indexOf("/", indexA) + 1;
+
+    valueA = data.substring(indexA, indexB - 1);
+    Serial.println(valueA);
+
+    lcd.clear();
+    lcd.setCursor(0, 0);
+    lcd.print("msg : ");
+    lcd.setCursor(0, 1);
+    lcd.print(valueA);
+    delay(2000);
+    sendMessage("message received");
+  }
+  data = "";
+  valueA = "";
+}
+
+void sendMessage(const char *message) {
+  lcd.clear();
+  lcd.setCursor(0, 0);
+  lcd.print("sending msg.....");
+
+  for (int i = 0; i < totalNumbers; i++) {
+    Serial.println("message sent to " + phoneNumbers[i]);
+    lcd.clear();
+    lcd.setCursor(0, 0);
+    lcd.print("msg sent to:");
+    lcd.setCursor(0, 1);
+    lcd.print("+91xxxxxxxxxx");
+
+    Serial.println("AT");
+    delay(1500);
+    Serial.println("AT+CMGF=1");  // Set SMS text mode
+    delay(2000);
+    Serial.println("AT+CMGS=\"" + phoneNumbers[i] + "\"\r");  // Send SMS to current number
+    delay(2000);
+    Serial.println(valueA);
+    delay(2000);
+    Serial.println((char)26);  // End of message
+    delay(2000);
+  }
+
+  lcd.clear();
+  lcd.setCursor(0, 0);
+  lcd.print("All msgs sent");
+  delay(2000);
+}
